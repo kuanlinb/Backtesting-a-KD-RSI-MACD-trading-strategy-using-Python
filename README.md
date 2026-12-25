@@ -32,10 +32,11 @@ Total return by period. Each period starts again with cash:
 
 What I take from this:
 
-- The strategy is in cash most of the time, and that explains most of the gap. RSI above 50 means the price has been rising, while D below 20 means it is near its recent low. Both rarely happen on the same day: there are 33 buy signals in 36,551 stock-days with the 2023 KD.
+- The strategy is in cash most of the time, and that explains most of the gap. RSI above 50 means the price has been rising, while D below 20 means it is near its recent low. Both rarely happen on the same day: with the 2023 KD, on 335 of 36,551 stock-days (0.9%). Only 33 of those days also have a positive MACD histogram, which makes them buy signals.
 - To compare at equal exposure, I also held the same stocks at the strategy's average share every day. The close-only version still loses (14.6% against 25.4%). The high/low version earns a bit more (23.9% against 20.4%), but with a lower Sharpe ratio and a drawdown more than twice as deep. China Steel and Delta Electronics alone give about 20 of its 23.9 points.
+- The same comparison by period is mixed. In 2013-2017 both versions earn slightly more than the same stocks at equal exposure (12.1% against 11.1% close-only, 5.9% against 5.1% high/low). In 2018-2022 the close-only version earns less (2.2% against 4.8%) and the high/low version about the same (4.9%). In both periods both versions have a lower Sharpe ratio and a deeper drawdown ([results/summary.csv](results/summary.csv)).
 - With either KD the strategy beats buy and hold on 3 of the 15 stocks: HTC, China Steel and Innolux.
-- 19 or 9 trades are too few to say anything about skill. Changing only the KD formula moves the result from 14.6% to 23.9%, which shows how much it depends on small choices. All trades are in [results/trades.csv](results/trades.csv).
+- 19 or 9 trades are too few to say anything about skill. 5 of the 19 close-only trades and 6 of the 9 high/low trades were closed only because the data ended. Changing only the KD formula moves the result from 14.6% to 23.9%, which shows how much it depends on small choices. All trades are in [results/trades.csv](results/trades.csv).
 
 ## Method
 
@@ -100,11 +101,11 @@ pytest               # needs no network
 
 The returns of the rebuilt version in the right column come from putting one mistake back at a time ([results/corrections.csv](results/corrections.csv)).
 
-The corrected codes follow the Chinese names in the 2023 report: 2498 HTC, 3481 Innolux, 6505 Formosa Petrochemical, 1402 Far Eastern New Century, 2347 Synnex and 2912 President Chain Store. The old README also had 2883 for Cathay Financial, which is 2882. The full list is in [data/universe.csv](data/universe.csv).
+The corrected codes follow the Chinese names in the 2023 report: 2498 HTC, 3481 Innolux (formerly Chi Mei), 6505 Formosa Petrochemical, 1402 Far Eastern New Century, 2347 Synnex and 2912 President Chain Store. The English list in the old README also named the wrong company for three of them: MediaTek for HTC, Largan for Synnex and Uni-President Enterprises for President Chain Store. The old README also had 2883 for Cathay Financial, which is 2882. The full list is in [data/universe.csv](data/universe.csv).
 
 ## Limitations
 
-- **The stocks were chosen with hindsight.** I picked them when the ten years were already over, and knew which companies had stayed large and listed. That probably makes buy and hold look better than it would have for someone choosing in 2013, and it can affect the strategy too. I have not checked that each one was the largest of its industry in the Taiwan 50 in 2013.
+- **There is survivorship bias.** The list was made after the ten years had ended, from companies that were still listed. That probably makes buy and hold look better than it would have for someone choosing in 2013, and it can affect the strategy too. I have not checked that each one was the largest of its industry in the Taiwan 50 in 2013.
 - There are very few trades, one market and one ten-year period.
 - Fills at the open assume there is someone to trade with. One buy, HTC on 2013-07-31, falls on a day when the price stayed at one level after a sharp fall.
 - Slippage, minimum fees and lot sizes are ignored.
