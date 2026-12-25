@@ -1,68 +1,113 @@
-# Backtesting-a-KD-RSI-MACD-trading-strategy-using-Python
+# Backtesting a KD, RSI and MACD trading strategy using Python
 
-## Basic Setup(基本設置)  
-1. Target Selection: From the component stocks of Taiwan 50 index, select the following 15 industry's stocks with the highest percentage of shares.    
+[繁體中文](README.zh-TW.md)
 
-* Semiconductor Industry: Taiwan Semiconductor Manufacturing Co., Ltd. 2330
-* Electronics Industry: Hon Hai Precision Industry Co., Ltd. 2317
-* Communication Network Industry: MediaTek Inc. 2409
-* Plastic Industry: Formosa Plastics Corporation 1301
-* Financial Insurance Industry: Cathay Financial Holding Co., Ltd. 2883
-* Iron and Steel Industry: China Steel Corporation 2002
-* Optoelectronics Industry: Chi Mei Optoelectronics Corporation 2337
-* Electronic Components Industry: Delta Electronics, Inc. 2308
-* Computer and Peripheral Equipment Industry: Acer Inc. 2353
-* Oil, Electric, Gas Industry: Formosa Petrochemical Corporation 1314
-* Food Industry: Uni-President Enterprises Corp. 1216
-* Textile and Fiber Industry: Far Eastern New Century Corporation 1326
-* Cement Industry: Taiwan Cement Corporation 1101
-* Electronics Retail Industry: Largan Precision Co., Ltd. 2337
-* Trading and Department Stores: Uni-President Enterprises Corp. 1229
-2. Data Frequency and Period: Daily Data, from January 1st, 2013 to January 1st, 2023.
+**The strategy lost to buy and hold.** From 2013 to 2022 it made 15% on 15 Taiwan stocks. Buying the same stocks and doing nothing made 107%, and the 0050 ETF made 173%. All three pay the same fees and tax and include dividends.
 
-3. Data Source: Yahoo Finance, retrieved through the yfinance package.
+![Growth of the strategy and of buy and hold, 2013 to 2022](results/equity.png)
 
-4. Transaction Costs: 0.1425% of the transaction amount will be charged as transaction fees when buying or selling stocks.
+I wrote the first version for a course in January 2023. It had several mistakes, listed [below](#what-was-wrong-in-the-2023-version). This is a rebuild of the same idea with the mistakes fixed. The old notebook is kept in [notebooks/original_2023.ipynb](notebooks/original_2023.ipynb).
 
-5. Operating Strategy- KD, RSI, MACD
+## Results
 
-* KD value can be used to not only determine buy and sell signals, but also objectively indicate market overbought or oversold conditions. When using KD data, D value should be used.
-* When D value < 20, it represents bearish strength and market oversold conditions, indicating possible rebound or rise in the near future => buy signal
-* When D value > 80, it represents bullish strength and market overbought conditions, indicating possible pullback or decline in the near future => sell signal
-* If RSI > 50, we assume that the price is rising => buy signal
-* If RSI < 50, we assume that the price is falling => sell signal.
-* MACD is a trend-following momentum indicator that is calculated by subtracting the 26-day exponential moving average (EMA) from the 12-day EMA. It is typically displayed as a histogram and a signal line.
-* When the MACD line (the blue line) crosses above the signal line (the red line), it is a bullish signal, indicating that it is a good time to buy.
-* When the MACD line crosses below the signal line, it is a bearish signal, indicating that it is a good time to sell.
+2013 to 2022, 15 stocks with the same starting cash in each:
 
-6. In summary, the basic setup for this strategy includes selecting 15 stocks from the Taiwan 50 index, using daily data from January 1st, 2013 to January 1st, 2023, and sourcing data from Yahoo Finance through the yfinance package. The strategy also includes using KD, RSI, and MACD indicators to determine buy and sell signals, as well as taking into account transaction costs of 0.1425% of the transaction amount.
-### 中文說明
-1. 標的選擇：從台灣50指數當中的成分股，挑選出以下15個產業中，各個持股比例最大的上市股票標的。  
+| | Total return | Per year | Sharpe | Max drawdown | Average share in stocks | Round trips |
+|---|---:|---:|---:|---:|---:|---:|
+| Strategy, close-only KD (as in 2023) | 14.6% | 1.4% | 0.30 | -9.6% | 28% | 19 |
+| Same 15 stocks held at 28% | 25.4% | 2.3% | 0.58 | -7.3% | 28% | |
+| Strategy, standard high/low KD | 23.9% | 2.2% | 0.38 | -16.3% | 23% | 9 |
+| Same 15 stocks held at 23% | 20.4% | 1.9% | 0.58 | -5.9% | 23% | |
+| Buy and hold, 15 stocks | 106.9% | 7.5% | 0.58 | -24.5% | 100% | 15 |
+| Buy and hold, 0050 | 172.8% | 10.6% | 0.71 | -34.0% | 100% | 1 |
 
-* 半導體業：台積電 2330  
-* 電子業：鴻海 2317  
-* 通信網路業：宏達電 2409  
-* 塑膠工業：台塑 1301  
-* 金融保險業：國泰金 2883  
-* 鋼鐵工業：中鋼 2002  
-* 光電業：奇美電子 2337   
-* 電子零組件業：台達電 2308  
-* 電腦及週邊設備業：宏碁 2353   
-* 油電燃氣業：台塑石化 1314  
-* 食品工業：統一 1216  
-* 紡織纖維：遠東新 1326  
-* 水泥工業：台泥 1101  
-* 電子通路業：聯強國際 2337   
-* 貿易百貨：統一超 1229  
-2. 資料頻率與期間：日資料，自2013年01月01日 至2023年01月01日。
-3. 資料來源：Yahoo Finance，透過yfinance套件抓取。
-4. 手續費成本：買賣股票時，手續費依成交金額的0.1425％計收。
+Total return by period. Each period starts again with cash:
 
-5. 操作策略- KD, RSI, MACD
-* KD 值除了可以判斷買賣訊號，還可以客觀的表現市場過熱或過冷，判斷市場行情時要使用 D 值的數據。  
-* 當 D 值 < 20，代表空頭強勢，市場過冷，隨時可能反彈或回升 => 為買入信號  
-* 當 D 值 > 80，代表多頭強勢，市場過熱，隨時可能回檔或下跌回升 => 為賣出信號  
-* 如果 RSI  > 50 ，我們就假設價格正在上升 =>  為買入信號   
-* 如果 RSI < 50，我們就假設價格正在下降 => 為賣出信號  
-* MACD指標(柱狀圖、DIF-MACD) > 0 => 為買入信號   
-* MACD指標(柱狀圖、DIF-MACD) < 0 =>為賣出信號  
+| | 2013-2017 | 2018-2022 |
+|---|---:|---:|
+| Strategy, close-only KD | 12.1% | 2.2% |
+| Strategy, high/low KD | 5.9% | 4.9% |
+| Buy and hold, 15 stocks | 44.0% | 37.1% |
+| Buy and hold, 0050 | 71.0% | 58.6% |
+
+What I take from this:
+
+- The strategy is in cash most of the time, and that explains most of the gap. RSI above 50 means the price has been rising, while D below 20 means it is near its recent low. Both rarely happen on the same day: there are 33 buy signals in 36,551 stock-days with the 2023 KD.
+- To compare at equal exposure, I also held the same stocks at the strategy's average share every day. The close-only version still loses (14.6% against 25.4%). The high/low version earns a bit more (23.9% against 20.4%), but with a lower Sharpe ratio and a drawdown more than twice as deep. China Steel and Delta Electronics alone give about 20 of its 23.9 points.
+- With either KD the strategy beats buy and hold on 3 of the 15 stocks: HTC, China Steel and Innolux.
+- 19 or 9 trades are too few to say anything about skill. Changing only the KD formula moves the result from 14.6% to 23.9%, which shows how much it depends on small choices. All trades are in [results/trades.csv](results/trades.csv).
+
+## Method
+
+The rule uses the parameters of the 2023 notebook. I did not tune anything.
+
+- **Buy** when RSI(6) > 50, D < 20 and the MACD histogram (12, 26, 9) > 0, all on the same day.
+- **Sell** when RSI(6) < 50, D > 80 and the MACD histogram < 0, all on the same day.
+- KD uses 9 days. The 2023 notebook used the highest and lowest *close*. The standard KD uses the high and the low. I report both.
+
+How trades are simulated:
+
+- A signal is known after the close and is filled at the next open. If the stock is halted, it is filled at the open when trading resumes.
+- Each stock has its own account with the same starting cash. A buy uses all of it, a sell closes the whole position, and shares can be fractional. The 2023 notebook bought one more lot at every signal.
+- The fee is 0.1425% on each side, and the tax is 0.3% on sells. Positions still open on the last day are sold at the last close.
+- Buy and hold uses the same engine, cash and costs. For 0050 the real tax is 0.1%, which would add about 0.5 points to its return.
+- Equity is recorded every day and includes idle cash, which earns nothing. The Sharpe ratio uses a risk-free rate of 0.
+- The stocks held at 28% or 23% are rebalanced every day without extra costs.
+
+### Prices
+
+Prices come from Yahoo Finance through yfinance, and Yahoo has errors for Taiwan stocks. These are handled in [twbacktest/data.py](twbacktest/data.py):
+
+- **0050 split.** Yahoo applies the 4-for-1 split of June 2025 only from 2014 on, so 0050 seems to fall 75% on 2014-01-02. Earlier prices are divided by 4.
+- **Dividends, rights issues and capital reductions.** Some Yahoo dividends are missing or have the wrong size, for example Acer in July 2017 and 0050 in October 2014. I use the reference prices of the Taiwan Stock Exchange (TWSE) for every ex-day, saved in [data/corporate_actions.csv](data/corporate_actions.csv). Four stocks had a capital reduction: Macronix (2017), Hon Hai (2018), AUO and Innolux (2022).
+- **Halted days.** Yahoo repeats the last price with zero volume. These rows are removed, so nothing is traded on them, and the account keeps its last value.
+- **Anything else.** The run stops if a daily move is larger than the exchange's price limit.
+
+### Checks
+
+- `python verify.py` repeats the headline returns with separate pandas code. All 12 agree ([results/check_engine.csv](results/check_engine.csv)). It found one bug while I was writing the engine: when RSI was exactly 50, rounding noise could count as a sell signal.
+- `python verify.py --twse CODE ...` compares prices with TWSE's own daily prices. I ran it for all 15 stocks and 0050 ([results/check_twse.csv](results/check_twse.csv)). Closes differ by at most 1.8%. Yahoo has a few wrong opens, up to 12% off, mostly on 2020-02-04, and lacks 13 or 14 trading days per stock, mostly Saturday sessions. On the exchange's prices the strategy makes 15.3% (close-only KD) and 24.2% (high/low KD) instead of 14.6% and 23.9%, so the conclusion does not change.
+- The tests cover the indicators and trades worked out by hand, look-ahead, and each price repair.
+
+## How to run
+
+Python 3.11 or newer:
+
+```
+pip install -e ".[test]"
+python run.py        # downloads prices once, then writes results/
+python verify.py
+pytest               # needs no network
+```
+
+`python run.py --refresh` downloads the prices again. Raw Yahoo prices are not in this repository. The download date, package versions and a checksum of the cleaned prices are in [results/run_info.json](results/run_info.json). Yahoo changes past prices now and then, so a later run can differ slightly.
+
+## What was wrong in the 2023 version
+
+| Mistake in 2023 | Effect |
+|---|---|
+| The "return rate" column shows only the last trade of each stock, not all trades. | Wrong for 5 of the 12 stocks that traded. Cathay Financial was -26.4% and should be -33.4%. China Steel was 0.3% and should be 27.8%. ([data/published_2023.csv](data/published_2023.csv)) |
+| Six of the 15 codes are other companies. For example 2409 is AUO, not HTC, and 2337 (Macronix) is listed twice under two names. | With the old codes the strategy makes 49.8% and buy and hold 156.8%. With the right codes: 14.6% and 106.9%. |
+| Buy and hold ignores dividends. | Without dividends, buy and hold makes 42.6% instead of 106.9%. |
+| The strategy's percentage ignores idle cash, so it cannot be compared with buy and hold. | The strategy has only 28% of its money in stocks on average. |
+| A "100%" win rate for 9 stocks. | 7 of the 9 had one trade. There were 19 round trips in total, and 6 of them were closed only because the data ended. I no longer report a win rate per stock. |
+| KD uses closing prices instead of high and low. | 14.6% with the 2023 formula, 23.9% with the standard one. |
+| Trades are filled at the same close that gives the signal. | Small: 14.1% instead of 14.6%. |
+| The README mentions only the 0.1425% fee. The code also charged the 0.3% sell tax. | Small: 15.0% without the tax. |
+| The README says to buy when MACD crosses the signal line. The code only checks which side it is on. | The text was wrong. The rule above is what the code did and still does. |
+| The code breaks on pandas 3. RSI goes wrong without an error, then KD and the backtest stop with one. | Rewritten, and tested with pandas 2.2.0 and 3.1.2. |
+| The two result tables for 30-minute data do not match each other. | Dropped. Yahoo keeps only about 60 days of that data, so I cannot repeat it. |
+
+The returns of the rebuilt version in the right column come from putting one mistake back at a time ([results/corrections.csv](results/corrections.csv)).
+
+The corrected codes follow the Chinese names in the 2023 report: 2498 HTC, 3481 Innolux, 6505 Formosa Petrochemical, 1402 Far Eastern New Century, 2347 Synnex and 2912 President Chain Store. The old README also had 2883 for Cathay Financial, which is 2882. The full list is in [data/universe.csv](data/universe.csv).
+
+## Limitations
+
+- **The stocks were chosen with hindsight.** I picked them when the ten years were already over, and knew which companies had stayed large and listed. That probably makes buy and hold look better than it would have for someone choosing in 2013, and it can affect the strategy too. I have not checked that each one was the largest of its industry in the Taiwan 50 in 2013.
+- There are very few trades, one market and one ten-year period.
+- Fills at the open assume there is someone to trade with. One buy, HTC on 2013-07-31, falls on a day when the price stayed at one level after a sharp fall.
+- Slippage, minimum fees and lot sizes are ignored.
+- Dividends are reinvested at the ex-day reference price, and rights issues are valued at the same reference price.
+
+This was a course project. It is not investment advice.
