@@ -34,11 +34,13 @@ def simulate(open_, close, enter, exit_, cash=100_000.0, fee=FEE, tax=TAX):
         elif sell and shares > 0:
             cash, shares = shares * o * (1 - fee - tax), 0.0
             trades.append((entry[0], day, cash / entry[1] - 1, False))
-        held.append(shares * c)
+        value = shares * c
         if i == last and shares > 0:
-            cash, shares = shares * c * (1 - fee - tax), 0.0
-            trades.append((entry[0], day, cash / entry[1] - 1, True))
-        equity.append(cash + shares * c)
+            # Held until the close, so it still counts as stocks, at what the sale brings in.
+            value, shares = value * (1 - fee - tax), 0.0
+            trades.append((entry[0], day, value / entry[1] - 1, True))
+        held.append(value)
+        equity.append(cash + value)
     return Result(
         start,
         pd.Series(equity, close.index, dtype=float),

@@ -58,6 +58,12 @@ def test_open_position_is_sold_at_the_last_close():
     assert result.equity.iloc[-1] == pytest.approx(100_000 / 1.001425 * 1.2 * 0.995575)
 
 
+def test_exposure_on_the_last_day_counts_the_final_costs():
+    price = pd.Series([10.0, 10, 12], days(3))
+    result = buy_and_hold(price, price)
+    assert (result.held / result.equity).tolist() == pytest.approx([1, 1, 1])
+
+
 def test_buy_and_hold_equals_the_formula():
     px = random_prices(1)
     result = buy_and_hold(px["Open"], px["Close"])
