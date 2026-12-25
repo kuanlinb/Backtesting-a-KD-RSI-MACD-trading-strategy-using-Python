@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from twbacktest import data, engine, metrics
+from twbacktest import data, engine, metrics, sessions
 from twbacktest.chart import draw
-from twbacktest.strategy import next_open, signals
+from twbacktest.strategy import next_open, readings, signals
 
 ROOT = Path(__file__).parent
 CACHE = ROOT / "data" / "cache" / "yahoo.pkl"
@@ -26,14 +26,14 @@ KD_NAMES = {"close": "Strategy, close-only KD (2023)", "highlow": "Strategy, hig
 
 
 def load_prices(refresh=False):
-    """Yahoo prices from the local cache, or from the network."""
+    """Yahoo prices plus the trading days it lacks, from the local cache or from the network."""
     if refresh or not CACHE.exists():
         CACHE.parent.mkdir(exist_ok=True)
         raw = data.download(data.all_codes())
         CACHE.write_bytes(pickle.dumps((date.today().isoformat(), raw)))
     downloaded, raw = pickle.loads(CACHE.read_bytes())
-    actions = data.load_actions()
-    return downloaded, {c: data.clean(df, c, actions) for c, df in raw.items()}
+    actions, missing = data.load_actions(), sessions.missing_days(raw)
+    return downloaded, {c: data.clean(df, c, actions, missing[c]) for c, df in raw.items()}
 
 
 def strategy(frames, codes, kd_type, period="2013-2022", fill="open", tax=engine.TAX):
@@ -84,7 +84,8 @@ def summary_table(frames, codes):
             result = engine.combine(strategy(frames, codes, kd_type, period))
             share = metrics.exposure(result)
             add(period, name, metrics.daily_returns(result), share, result.trades)
-            # Hold the same stocks with the strategy's average share in stocks every day.
+            # Hold the same stocks with the strategy's average share in stocks every day. This looks
+            # back: the average is known only at the end. Rebalancing costs nothing here.
             add(period, f"Buy and hold at the exposure of: {name}", market_returns * share, share)
         add(period, "Buy and hold, 15 stocks", market_returns, metrics.exposure(market), market.trades)
         add(period, "Buy and hold, 0050", metrics.daily_returns(etf), metrics.exposure(etf), etf.trades)
@@ -108,16 +109,32 @@ def stock_tables(frames, universe):
     return table, trades[["kd", "code", "entry", "exit", "return", "forced"]]
 
 
+def signals_table(frames, codes):
+    """How often the conditions of a buy signal are true on the same day."""
+    rows = []
+    for kd_type in KD_NAMES:
+        counts = pd.DataFrame(0, codes, ["stock_days", "rsi_and_d", "buy_signals", "buys_at_9_day_high"])
+        for code in codes:
+            r, d, _ = readings(frames[code], kd_type)
+            buy, _ = signals(frames[code], kd_type)
+            close = frames[code]["Close"]
+            highest = close == close.rolling(9, min_periods=1).max()
+            counts.loc[code] = [len(d), ((r > 50) & (d < 20)).sum(), buy.sum(), (buy & highest).sum()]
+        rows.append({"kd": kd_type, **counts.sum()})
+    return pd.DataFrame(rows)
+
+
 def corrections_table(frames, universe):
     """Put one 2023 mistake at a time back into the corrected backtest."""
     codes = list(universe["code"])
     old_codes = list(universe["code_2023"])  # 2337 is in the list twice, as in 2023
+    # No dividends, but also no rights issues and no cash refunds of capital reductions.
     price_only = {c: px.assign(Factor=1.0) for c, px in frames.items()}
     cases = {
         "Corrected": (frames, codes, "close", {}),
         "With the wrong 2023 codes": (frames, old_codes, "close", {}),
         "Filled at the close of the signal day": (frames, codes, "close", {"fill": "close"}),
-        "Without dividends": (price_only, codes, "close", {}),
+        "Yahoo's split-adjusted prices only": (price_only, codes, "close", {}),
         "Without the 0.3% sell tax": (frames, codes, "close", {"tax": 0.0}),
         "With standard high/low KD": (frames, codes, "highlow", {}),
     }
@@ -150,6 +167,7 @@ def main():
         ("summary", summary, False),
         ("per_stock", stocks, False),
         ("trades", trades, False),
+        ("signals", signals_table(frames, list(universe["code"])), False),
         ("corrections", corrections_table(frames, universe), False),
         ("equity_monthly", month_end, True),
     ):

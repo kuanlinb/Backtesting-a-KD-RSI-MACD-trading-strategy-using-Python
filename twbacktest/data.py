@@ -41,8 +41,10 @@ def download(codes, start=START, end=END):
     return raw
 
 
-def clean(raw, code, actions):
+def clean(raw, code, actions, missing):
     """Return the traded days with `Scale` and `Factor` columns.
+
+    `missing` has the exchange's prices for the days that Yahoo lacks (see sessions.py).
 
     Close is Yahoo's price, adjusted for changes in the number of shares. Close * Scale is
     the price that was really traded and Close * Factor is the total-return price. Both
@@ -60,11 +62,14 @@ def clean(raw, code, actions):
     # Yahoo repeats the last price with zero volume on halts and market holidays.
     px = raw.loc[raw["Volume"] > 0, OHLC].copy()
 
-    # `scale` is constant between two actions. `ratio` is the fall in value of a share on the ex day.
+    # The scale is constant between two actions. `ratio` is the fall in value of a share on the ex day.
     table = actions[actions["code"] == code]
+    px = pd.concat([px, missing[OHLC]]).sort_index()
     if table.empty or table["day"].iloc[-1] <= px.index[-1]:
         raise ValueError(f"{code}: corporate_actions.csv has no last close for this period")
     px["Scale"] = table["scale"].to_numpy()[table["day"].searchsorted(px.index, side="right")]
+    added = px.index.isin(missing.index)
+    px.loc[added, OHLC] = px.loc[added, OHLC].div(px.loc[added, "Scale"], axis=0)
     ratio = pd.Series(1.0, px.index)
     for a in table.itertuples():
         i = px.index.searchsorted(a.day)

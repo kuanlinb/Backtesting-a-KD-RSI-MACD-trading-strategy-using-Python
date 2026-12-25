@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from twbacktest.data import clean, load_actions, load_universe
+from twbacktest import data
+from twbacktest.data import load_actions, load_universe
 
 HERE = Path(__file__).parent
 
@@ -18,6 +19,11 @@ def yahoo(index, close, volume=None):
 def actions(*rows, scale=1.0):
     df = pd.DataFrame(rows, columns=["code", "day", "kind", "close_before", "reference"])
     return df.assign(day=pd.to_datetime(df["day"]), scale=scale)
+
+
+def clean(raw, code, table):
+    """data.clean for prices without missing days."""
+    return data.clean(raw, code, table, raw.iloc[:0])
 
 
 def total_return(px):
