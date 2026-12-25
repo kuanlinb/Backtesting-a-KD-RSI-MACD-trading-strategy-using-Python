@@ -48,9 +48,10 @@ def simulate(open_, close, enter, exit_, cash=100_000.0, fee=FEE, tax=TAX):
 
 
 def buy_and_hold(open_, close, **kwargs):
-    enter = pd.Series(False, close.index)
-    enter.iloc[0] = True
-    return simulate(open_, close, enter, ~enter & False, **kwargs)
+    never = pd.Series(False, close.index)
+    first_day = never.copy()
+    first_day.iloc[0] = True
+    return simulate(open_, close, first_day, never, **kwargs)
 
 
 def combine(results):

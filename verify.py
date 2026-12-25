@@ -1,7 +1,7 @@
 """Check the results in two independent ways.
 
 python verify.py                       repeat every return in plain pandas
-python verify.py --twse 0050 2409 ...  compare daily prices with the exchange (slow)
+python verify.py --twse 0050 2409 ...  compare prices and returns with the exchange (slow)
 """
 
 import argparse
@@ -12,7 +12,7 @@ import pandas as pd
 
 from run import PERIODS, RESULTS, ROOT, load_prices
 from twbacktest.actions import day, get, number
-from twbacktest.data import load_universe
+from twbacktest.data import load_actions, load_universe
 
 
 def recompute(px, kd_type, first=None, last=None):
@@ -77,29 +77,55 @@ def check_summary(frames):
     return pd.DataFrame(rows, columns=["period", "portfolio", "engine", "second_calculation", "agree"])
 
 
+def official_prices(months, code, ours, actions):
+    """Exchange prices in the same form as the cleaned Yahoo prices."""
+    table = [r for (c, _), data in months.items() if c == code for r in data if r[3] != "--"]
+    px = pd.DataFrame([[number(x) for x in r[3:7]] for r in table],
+                      columns=["Open", "High", "Low", "Close"], index=[day(r[0]) for r in table]).sort_index()
+    # The factor comes from the reference prices alone.
+    ratio = pd.Series(1.0, px.index)
+    for a in actions[actions["code"] == code].itertuples():
+        i = px.index.searchsorted(a.day)
+        if 0 < i < len(px):
+            ratio.iloc[i] *= a.reference / a.close_before
+    later = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
+    # Signals need prices without jumps from share changes, so use Yahoo's scale for those.
+    scale = ours["Scale"].reindex(px.index)
+    if not np.allclose(scale.ffill(), scale.bfill(), rtol=1e-3):
+        raise ValueError(f"{code}: Yahoo has no price right next to a share change")
+    px = px.div(scale.ffill(), axis=0)
+    return px.assign(Scale=scale.ffill(), Factor=scale.ffill() * later)
+
+
 def check_twse(frames, codes):
-    """Compare ten years of open and close with the daily prices of the exchange."""
+    """Compare ten years of prices, and the returns from them, with exchange data."""
     cache = ROOT / "data" / "cache" / "twse.pkl"
     months = pickle.loads(cache.read_bytes()) if cache.exists() else {}
+    actions = load_actions()
     rows = []
     for code in codes:
-        for month in pd.period_range("2013-01", "2022-12", freq="M"):
-            if (code, str(month)) not in months:
-                path = f"afterTrading/STOCK_DAY?date={month.strftime('%Y%m')}01&stockNo={code}&response=json"
-                months[code, str(month)] = get(path)
+        for month in pd.period_range("2013-01", "2022-12", freq="M").astype(str):
+            if (code, month) not in months:
+                date = month.replace("-", "") + "01"
+                months[code, month] = get(f"afterTrading/STOCK_DAY?date={date}&stockNo={code}&response=json")
                 cache.write_bytes(pickle.dumps(months))
-        table = [r for (c, _), data in months.items() if c == code for r in data if r[3] != "--"]
-        official = pd.DataFrame(
-            {"Open": [number(r[3]) for r in table], "Close": [number(r[6]) for r in table]},
-            index=[day(r[0]) for r in table],
-        ).sort_index()
-        ours = frames[code][["Open", "Close"]].mul(frames[code]["Scale"], axis=0)
+        ours = frames[code]
+        official = official_prices(months, code, ours, actions)
         both = official.index.intersection(ours.index)
         gap = (ours.loc[both] / official.loc[both] - 1).abs()
-        rows.append((code, len(both), len(official) - len(both), len(ours) - len(both),
-                     gap["Close"].max(), gap["Open"].max(), int((gap["Open"] > 0.001).sum())))
-    return pd.DataFrame(rows, columns=["code", "days_compared", "missing_in_yahoo", "extra_in_yahoo",
-                                       "largest_close_gap", "largest_open_gap", "opens_off_by_0.1%"])
+        row = {
+            "code": code,
+            "days_compared": len(both),
+            "missing_in_yahoo": len(official) - len(both),
+            "extra_in_yahoo": len(ours) - len(both),
+            "largest_close_gap": gap["Close"].max(),
+            "largest_open_gap": gap["Open"].max(),
+        }
+        for kd_type in ("close", "highlow"):
+            row[f"strategy_{kd_type}_yahoo"] = recompute(ours, kd_type)[0].iloc[-1] - 1
+            row[f"strategy_{kd_type}_twse"] = recompute(official, kd_type)[0].iloc[-1] - 1
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def main():
