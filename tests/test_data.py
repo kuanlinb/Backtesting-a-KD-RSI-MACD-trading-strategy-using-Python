@@ -87,8 +87,11 @@ def test_future_prices_do_not_change_the_past():
     raw = yahoo(index, np.linspace(100, 110, 30).round(2))
     # A 10% stock dividend on day 20, so 1.1 real dollars are 1 Yahoo dollar before it.
     before, last = raw["Close"].iloc[[19, -1]]
-    table = actions(("1", index[20], "ex", before * 1.1, before), ("1", "2020-12-31", "end", last, last),
-                    scale=[1.1, 1.0])
+    # Three ex-days without a dividend keep the median of the scale check on unchanged days.
+    early = [("1", index[i], "ex", c * 1.1, c * 1.1) for i, c in ((2, raw["Close"].iloc[1]), (4, raw["Close"].iloc[3]),
+                                                                  (6, raw["Close"].iloc[5]))]
+    table = actions(*early, ("1", index[20], "ex", before * 1.1, before), ("1", "2020-12-31", "end", last, last),
+                    scale=[1.1] * 4 + [1.0])
     expected = clean(raw, "1", table)
     assert expected["Scale"].tolist() == pytest.approx([1.1] * 20 + [1] * 10)
     # The last close before the stock dividend is the one that Yahoo has wrong for Hon Hai in 2016.
@@ -101,8 +104,36 @@ def test_future_prices_do_not_change_the_past():
 @pytest.mark.parametrize("scale", [1.1, float("nan")], ids=["other scale", "no scale"])
 def test_scale_that_does_not_fit_the_exchange_is_rejected(scale):
     table = actions(("1", "2020-02-01", "end", 100, 100), scale=scale)
-    with pytest.raises(ValueError, match="1: Yahoo's close times the scale is .* before 2020-02-01"):
+    with pytest.raises(ValueError, match="1: Yahoo's closes times the scale are"):
         clean(yahoo(["2020-01-02"], [100.0]), "1", table)
+
+
+def three_ex_days():
+    """Ten days at 100, and an exchange table with a reference close before days 3, 6 and the end."""
+    index = pd.bdate_range("2020-01-01", periods=10)
+    table = actions(("1", index[3], "ex", 100, 100), ("1", index[6], "ex", 100, 100),
+                    ("1", "2020-02-01", "end", 100, 100))
+    return yahoo(index, [100.0] * 10), table
+
+
+def test_small_rescaling_of_a_whole_series_is_rejected():
+    raw, table = three_ex_days()
+    raw[data.OHLC] /= 1.00298
+    with pytest.raises(ValueError, match="1: .* 0.997029 times the exchange's"):
+        clean(raw, "1", table)
+    # The exchange's own price on an added day must not hide it.
+    days = raw.index[[2, 5]]
+    with pytest.raises(ValueError, match="0.997029"):
+        data.clean(raw.drop(days), "1", table, raw.loc[days] * 1.00298)
+
+
+def test_one_slightly_wrong_close_is_accepted():
+    raw, table = three_ex_days()
+    raw.iloc[2, :4] *= 1.002  # Yahoo's largest error in a reference close is 0.23%
+    assert len(clean(raw, "1", table)) == 10
+    raw.iloc[2, :4] *= 1.004
+    with pytest.raises(ValueError, match="1: .* 1.0060 times .* before 2020-01-06"):
+        clean(raw, "1", table)
 
 
 def test_scale_follows_the_stock_dividends_of_hon_hai():

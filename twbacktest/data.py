@@ -70,28 +70,36 @@ def clean(raw, code, actions, missing):
     px["Scale"] = table["scale"].to_numpy()[table["day"].searchsorted(px.index, side="right")]
     added = px.index.isin(missing.index)
     px.loc[added, OHLC] = px.loc[added, OHLC].div(px.loc[added, "Scale"], axis=0)
-    ratio = pd.Series(1.0, px.index)
+    ratio, gaps = pd.Series(1.0, px.index), {}
     for a in table.itertuples():
         i = px.index.searchsorted(a.day)
-        if i > 0:
-            check_scale(px.iloc[i - 1], a)
+        if i > 0 and not added[i - 1]:
+            gaps[a.day] = px["Close"].iloc[i - 1] * px["Scale"].iloc[i - 1] / a.close_before
         if 0 < i < len(px):
             ratio.iloc[i] *= a.reference / a.close_before
+    check_scale(code, pd.Series(gaps, dtype=float))
     later = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
     px["Factor"] = px["Scale"] * later
     check_moves(px, code)
     return px
 
 
-def check_scale(row, action):
-    """Stop if Yahoo's last close before an action does not lead to the exchange's close."""
-    gap = row["Close"] * row["Scale"] / action.close_before
-    if not abs(gap - 1) <= 0.005:
+def check_scale(code, gaps):
+    """Stop if Yahoo's closes before the actions do not lead to the exchange's closes.
+
+    `gaps` has Yahoo's close times the scale, divided by the exchange's close. A few single
+    closes in Yahoo are slightly wrong, but the median shows whether the whole series moved.
+    """
+    if not abs(gaps.median() - 1) <= 0.0001:
         raise ValueError(
-            f"{action.code}: Yahoo's close times the scale is {gap:.4f} times the exchange's close before "
-            f"{action.day.date()}. If Yahoo has rescaled the whole series since the scales were "
+            f"{code}: Yahoo's closes times the scale are {gaps.median():.6f} times the exchange's closes "
+            f"(median of {len(gaps)}). If Yahoo has rescaled the whole series since the scales were "
             f"measured, divide this stock's scales in corporate_actions.csv by that number"
         )
+    for day, gap in gaps.items():
+        if not abs(gap - 1) <= 0.005:
+            raise ValueError(f"{code}: Yahoo's close times the scale is {gap:.4f} times the exchange's close "
+                             f"before {day.date()}")
 
 
 def check_moves(px, code):
