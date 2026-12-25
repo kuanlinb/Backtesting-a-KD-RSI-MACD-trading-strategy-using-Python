@@ -87,7 +87,7 @@ pytest               # needs no network
 | Mistake in 2023 | Effect |
 |---|---|
 | The "return rate" column shows only the last trade of each stock, not all trades. | Wrong for 5 of the 12 stocks that traded. Cathay Financial was -26.4% and should be -33.4%. China Steel was 0.3% and should be 27.8%. ([data/published_2023.csv](data/published_2023.csv)) |
-| Six of the 15 codes are other companies. For example 2409 is AUO, not HTC, and 2337 (Macronix) is listed twice under two names. | With the old codes the strategy makes 49.8% and buy and hold 156.8%. With the right codes: 14.6% and 106.9%. |
+| Six of the 15 codes are other companies. For example 2409 is AUO, not HTC, and 2337 (Macronix) is listed twice under two names. | With the 2023 list, Macronix counted twice, the strategy makes 72.7% and buy and hold 155.3%. With the right codes: 14.6% and 106.9%. |
 | Buy and hold ignores dividends. | Without dividends, buy and hold makes 42.6% instead of 106.9%. |
 | The strategy's percentage ignores idle cash, so it cannot be compared with buy and hold. | The strategy has only 28% of its money in stocks on average. |
 | A "100%" win rate for 9 stocks. | 7 of the 9 had one trade. There were 19 round trips in total, and 6 of them were closed only because the data ended. I no longer report a win rate per stock. |

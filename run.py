@@ -111,7 +111,7 @@ def stock_tables(frames, universe):
 def corrections_table(frames, universe):
     """Put one 2023 mistake at a time back into the corrected backtest."""
     codes = list(universe["code"])
-    old_codes = list(universe["code_2023"].unique())
+    old_codes = list(universe["code_2023"])  # 2337 is in the list twice, as in 2023
     price_only = {c: px.assign(Factor=1.0) for c, px in frames.items()}
     cases = {
         "Corrected": (frames, codes, "close", {}),

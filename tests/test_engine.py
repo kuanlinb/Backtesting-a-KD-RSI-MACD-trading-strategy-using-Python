@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from run import corrections_table, hold, strategy, total
 from twbacktest.engine import FEE, TAX, buy_and_hold, combine, simulate
 from twbacktest.metrics import daily_returns, exposure, summary
 from twbacktest.strategy import next_open, signals
@@ -93,6 +94,17 @@ def test_engine_agrees_with_a_second_calculation(seed, kd_type):
     growth, trades = recompute(px, kd_type)
     assert trades == len(result.trades) > 0
     np.testing.assert_allclose(result.equity / result.cash, growth, rtol=1e-9)
+
+
+def test_a_code_listed_twice_in_2023_counts_twice():
+    universe = pd.DataFrame({"code": ["1", "2", "3"], "code_2023": ["1", "4", "4"]})
+    frames = {str(i): random_prices(i) for i in range(1, 5)}
+    row = corrections_table(frames, universe).set_index("case").loc["With the wrong 2023 codes"]
+    assert row["stocks"] == 3
+    one, four = (total(a) for a in strategy(frames, ["1", "4"], "close"))
+    assert row["strategy"] == pytest.approx((one + 2 * four) / 3)
+    one, four = (total(a) for a in hold(frames, ["1", "4"]))
+    assert row["buy_and_hold"] == pytest.approx((one + 2 * four) / 3)
 
 
 def test_halted_stock_keeps_its_value():
