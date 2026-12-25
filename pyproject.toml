@@ -1,0 +1,25 @@
+[project]
+name = "twbacktest"
+version = "0.1.0"
+description = "Backtest of a KD, RSI and MACD rule on 15 Taiwan stocks"
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.8,<4",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<4",
+    "yfinance>=0.2.58,<2",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["twbacktest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
