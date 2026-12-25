@@ -96,6 +96,23 @@ def test_engine_agrees_with_a_second_calculation(seed, kd_type):
     np.testing.assert_allclose(result.equity / result.cash, growth, rtol=1e-9)
 
 
+@pytest.mark.parametrize("kd_type", ["close", "highlow"])
+def test_run_strategy_agrees_with_a_second_calculation(kd_type):
+    px = random_prices(1)
+    result = strategy({"1": px}, ["1"], kd_type)[0]
+    growth, trades = recompute(px, kd_type, "2013", "2022")
+    assert trades == len(result.trades) > 0
+    np.testing.assert_allclose(result.equity / result.cash, growth, rtol=1e-9)
+
+
+def test_run_buy_and_hold_includes_dividends():
+    px = random_prices(1)
+    result = hold({"1": px}, ["1"])[0]
+    start, end = px.iloc[0], px.loc["2022"].iloc[-1]
+    expected = end["Close"] * end["Factor"] * (1 - FEE - TAX) / (start["Open"] * start["Factor"] * (1 + FEE))
+    assert total(result) == pytest.approx(expected - 1)
+
+
 def test_a_code_listed_twice_in_2023_counts_twice():
     universe = pd.DataFrame({"code": ["1", "2", "3"], "code_2023": ["1", "4", "4"]})
     frames = {str(i): random_prices(i) for i in range(1, 5)}
@@ -108,10 +125,11 @@ def test_a_code_listed_twice_in_2023_counts_twice():
 
 
 def test_halted_stock_keeps_its_value():
-    a = pd.Series([10.0, 10, 11, 12], days(4))
-    b = a.drop(a.index[1:3])  # not traded on the two middle days
+    a = pd.Series([10.0, 11, 12, 13, 14], days(5))
+    b = a.drop(a.index[2:4])  # halted for two days after a gain
     both = combine([buy_and_hold(p, p, fee=0, tax=0) for p in (a, b)])
-    assert both.equity.tolist() == pytest.approx([200_000, 200_000, 210_000, 240_000])
+    assert both.equity.tolist() == pytest.approx([200_000, 220_000, 230_000, 240_000, 280_000])
+    assert exposure(both) == pytest.approx(1)
 
 
 def test_idle_cash_counts():
@@ -124,6 +142,12 @@ def test_idle_cash_counts():
     assert exposure(half) == pytest.approx((0 + 1 / 2 + 2 / 3 + 0) / 4)
     result = summary(daily_returns(half))
     assert result["total_return"] == pytest.approx(0.5)
+
+
+def test_daily_returns_include_the_cost_of_the_first_day():
+    price = pd.Series([10.0, 10, 12], days(3))
+    returns = daily_returns(buy_and_hold(price, price))
+    assert returns.iloc[0] == pytest.approx(1 / (1 + FEE) - 1)
 
 
 def test_drawdown_includes_a_loss_on_the_first_day():
