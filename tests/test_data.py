@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -14,9 +15,9 @@ def yahoo(index, close, volume=None):
     return df.astype(float)
 
 
-def actions(*rows):
+def actions(*rows, scale=1.0):
     df = pd.DataFrame(rows, columns=["code", "day", "kind", "close_before", "reference"])
-    return df.assign(day=pd.to_datetime(df["day"]))
+    return df.assign(day=pd.to_datetime(df["day"]), scale=scale)
 
 
 def total_return(px):
@@ -41,7 +42,8 @@ def test_capital_reduction_with_refund():
     # AUO in 2022: closed at 14.70, paid 2.00 back, cut 20% of the shares, reference 15.87.
     # Yahoo shows 14.70 / 0.8 = 18.375 on the halted days, with zero volume.
     raw = yahoo(["2022-09-28", "2022-09-29", "2022-10-11"], [18.375, 18.375, 15.87], [5, 0, 5])
-    table = actions(("2409", "2022-10-11", "cut", 14.70, 15.87), ("2409", "2022-12-31", "end", 15.87, 15.87))
+    table = actions(("2409", "2022-10-11", "cut", 14.70, 15.87), ("2409", "2022-12-31", "end", 15.87, 15.87),
+                    scale=[0.8, 1.0])
     px = clean(raw, "2409", table)
     assert px.index.strftime("%m-%d").tolist() == ["09-28", "10-11"]
     assert total_return(px) == pytest.approx(1)
@@ -49,7 +51,7 @@ def test_capital_reduction_with_refund():
 
 def test_0050_before_2014_is_rescaled():
     raw = yahoo(["2013-12-31", "2014-01-02"], [58.70, 14.6375])
-    end = actions(("0050", "2014-02-01", "end", 58.55, 58.55))
+    end = actions(("0050", "2014-02-01", "end", 58.55, 58.55), scale=4.0)
     px = clean(raw, "0050", end)
     assert total_return(px) == pytest.approx(58.55 / 58.70)
     # Nothing happens if Yahoo repairs the series.
@@ -72,6 +74,38 @@ def test_unexplained_jump_is_rejected():
 def test_missing_last_close_is_rejected():
     with pytest.raises(ValueError, match="no last close"):
         clean(yahoo(["2020-01-02"], [100.0]), "1", actions())
+
+
+def test_future_prices_do_not_change_the_past():
+    index = pd.bdate_range("2020-01-01", periods=30)
+    raw = yahoo(index, np.linspace(100, 110, 30).round(2))
+    # A 10% stock dividend on day 20, so 1.1 real dollars are 1 Yahoo dollar before it.
+    before, last = raw["Close"].iloc[[19, -1]]
+    table = actions(("1", index[20], "ex", before * 1.1, before), ("1", "2020-12-31", "end", last, last),
+                    scale=[1.1, 1.0])
+    expected = clean(raw, "1", table)
+    assert expected["Scale"].tolist() == pytest.approx([1.1] * 20 + [1] * 10)
+    # The last close before the stock dividend is the one that Yahoo has wrong for Hon Hai in 2016.
+    for day in (10, 19, 20, 29):
+        changed = raw.copy()
+        changed.iloc[day:, :4] *= 1.0011
+        pd.testing.assert_frame_equal(clean(changed, "1", table)[:day], expected[:day])
+
+
+@pytest.mark.parametrize("scale", [1.1, float("nan")], ids=["other scale", "no scale"])
+def test_scale_that_does_not_fit_the_exchange_is_rejected(scale):
+    table = actions(("1", "2020-02-01", "end", 100, 100), scale=scale)
+    with pytest.raises(ValueError, match="1: Yahoo's close times the scale is .* before 2020-02-01"):
+        clean(yahoo(["2020-01-02"], [100.0]), "1", table)
+
+
+def test_scale_follows_the_stock_dividends_of_hon_hai():
+    # 10%, 12%, 5% and 10% in stock, then one share in five cancelled in October 2018.
+    table = load_actions().query("code == '2317' and day >= '2013' and day < '2019'")
+    change = (table["scale"] / table["scale"].shift(-1)).iloc[:-1]
+    expected = [1.1, 1.12, 1.05, 1.1, 1, 1]
+    assert change.tolist() == pytest.approx(expected, abs=1e-5)
+    assert table["scale"].iloc[-1] == 0.8
 
 
 def test_capital_reductions_are_in_the_table():

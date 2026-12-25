@@ -1,6 +1,10 @@
 """Refresh data/corporate_actions.csv from the Taiwan Stock Exchange.
 
 Run with: python -m twbacktest.actions
+
+The scale column is kept from the old file. It is the traded price divided by Yahoo's price
+in the days before each action. Yahoo does not publish it, so it was measured once, as the
+median over all these days, and verify.py --twse checks it. New rows need it filled in.
 """
 
 import json
@@ -9,7 +13,7 @@ import urllib.request
 
 import pandas as pd
 
-from .data import DATA, all_codes
+from .data import DATA, all_codes, load_actions
 
 BASE = "https://www.twse.com.tw/rwd/zh/"
 
@@ -54,6 +58,7 @@ def fetch(codes, first=2013, last=2022):
 
 
 if __name__ == "__main__":
-    table = fetch(set(all_codes()))
+    scales = load_actions()[["code", "day", "scale"]]
+    table = fetch(set(all_codes())).merge(scales, how="left", on=["code", "day"])
     table.to_csv(DATA / "corporate_actions.csv", index=False, lineterminator="\n")
     print(f"{len(table)} rows written")

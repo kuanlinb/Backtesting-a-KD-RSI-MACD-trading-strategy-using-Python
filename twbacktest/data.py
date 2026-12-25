@@ -45,10 +45,11 @@ def clean(raw, code, actions):
     """Return the traded days with `Scale` and `Factor` columns.
 
     Close is Yahoo's price, adjusted for changes in the number of shares. Close * Scale is
-    the price that was really traded and Close * Factor
-    is the total-return price. The factor comes from exchange data, which cover cash and
-    stock dividends, rights issues and capital reductions. Yahoo's dividends, splits and
-    "Adj Close" are not used, because some of them are missing or have the wrong size.
+    the price that was really traded and Close * Factor is the total-return price. Both
+    come from corporate_actions.csv, so a later Yahoo price cannot change an earlier row.
+    The factor covers cash and stock dividends, rights issues and capital reductions.
+    Yahoo's dividends, splits and "Adj Close" are not used, because some of them are
+    missing or have the wrong size.
     """
     raw = raw.copy()
     if code == "0050" and raw.index[0] < SPLIT_0050 <= raw.index[-1]:
@@ -59,23 +60,33 @@ def clean(raw, code, actions):
     # Yahoo repeats the last price with zero volume on halts and market holidays.
     px = raw.loc[raw["Volume"] > 0, OHLC].copy()
 
-    # `scale` turns Yahoo's price back into the price that was traded, and is constant
-    # between two actions. `ratio` is the fall in value of a share on the ex day.
-    scale = pd.Series(float("nan"), px.index)
+    # `scale` is constant between two actions. `ratio` is the fall in value of a share on the ex day.
+    table = actions[actions["code"] == code]
+    if table.empty or table["day"].iloc[-1] <= px.index[-1]:
+        raise ValueError(f"{code}: corporate_actions.csv has no last close for this period")
+    px["Scale"] = table["scale"].to_numpy()[table["day"].searchsorted(px.index, side="right")]
     ratio = pd.Series(1.0, px.index)
-    for a in actions[actions["code"] == code].itertuples():
+    for a in table.itertuples():
         i = px.index.searchsorted(a.day)
         if i > 0:
-            scale.iloc[i - 1] = a.close_before / px["Close"].iloc[i - 1]
+            check_scale(px.iloc[i - 1], a)
         if 0 < i < len(px):
             ratio.iloc[i] *= a.reference / a.close_before
-    if pd.isna(scale.iloc[-1]):
-        raise ValueError(f"{code}: corporate_actions.csv has no last close for this period")
     later = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
-    px["Scale"] = scale.bfill()
     px["Factor"] = px["Scale"] * later
     check_moves(px, code)
     return px
+
+
+def check_scale(row, action):
+    """Stop if Yahoo's last close before an action does not lead to the exchange's close."""
+    gap = row["Close"] * row["Scale"] / action.close_before
+    if not abs(gap - 1) <= 0.005:
+        raise ValueError(
+            f"{action.code}: Yahoo's close times the scale is {gap:.4f} times the exchange's close before "
+            f"{action.day.date()}. If Yahoo has rescaled the whole series since the scales were "
+            f"measured, divide this stock's scales in corporate_actions.csv by that number"
+        )
 
 
 def check_moves(px, code):
