@@ -137,6 +137,23 @@ def test_one_slightly_wrong_close_is_accepted():
         clean(raw, "1", table)
 
 
+def test_wrong_close_on_a_day_from_the_exchange_is_rejected():
+    raw, table = three_ex_days()
+    day = raw.index[[2]]
+    with pytest.raises(ValueError, match="1: .* 0.9800 times .* before 2020-01-06"):
+        data.clean(raw.drop(day), "1", table, raw.loc[day] * 0.98)
+
+
+def test_prices_that_all_come_from_the_exchange_need_no_scale_check():
+    raw, table = three_ex_days()
+    halted = raw.assign(Volume=0.0)
+    pd.testing.assert_frame_equal(data.clean(halted, "1", table, raw), clean(raw, "1", table), check_freq=False)
+    # With some of Yahoo's prices left, but none of the reference closes, the scale cannot be checked.
+    days = raw.index[[2, 5, 9]]
+    with pytest.raises(ValueError, match="1: Yahoo has none of the closes"):
+        data.clean(raw.drop(days), "1", table, raw.loc[days])
+
+
 def test_scale_follows_the_stock_dividends_of_hon_hai():
     # 10%, 12%, 5% and 10% in stock, then one share in five cancelled in October 2018.
     table = load_actions().query("code == '2317' and day >= '2013' and day < '2019'")
