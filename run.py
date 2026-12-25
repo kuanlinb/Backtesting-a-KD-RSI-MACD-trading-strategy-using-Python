@@ -28,9 +28,8 @@ KD_NAMES = {"close": "Strategy, close-only KD (2023)", "highlow": "Strategy, hig
 def load_prices(refresh=False):
     """Yahoo prices plus the trading days it lacks, from the local cache or from the network."""
     if refresh or not CACHE.exists():
-        CACHE.parent.mkdir(exist_ok=True)
         raw = data.download(data.all_codes())
-        CACHE.write_bytes(pickle.dumps((date.today().isoformat(), raw)))
+        data.save(CACHE, (date.today().isoformat(), raw))
     downloaded, raw = pickle.loads(CACHE.read_bytes())
     actions, missing = data.load_actions(), sessions.missing_days(raw)
     return downloaded, {c: data.clean(df, c, actions, missing[c]) for c, df in raw.items()}

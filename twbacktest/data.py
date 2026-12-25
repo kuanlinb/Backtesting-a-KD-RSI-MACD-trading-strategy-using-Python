@@ -1,6 +1,8 @@
 """Download Yahoo prices and repair the known errors for Taiwan stocks."""
 
 import hashlib
+import os
+import pickle
 from pathlib import Path
 
 import pandas as pd
@@ -27,6 +29,14 @@ def all_codes():
     """Every code the run needs: corrected list, 2023 list and 0050."""
     universe = load_universe()
     return sorted({*universe["code"], *universe["code_2023"], BENCHMARK})
+
+
+def save(path, value):
+    """Pickle to a temporary file and then replace the old one, so that a stopped run keeps it."""
+    path.parent.mkdir(exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_bytes(pickle.dumps(value))
+    os.replace(temporary, path)
 
 
 def download(codes, start=START, end=END):

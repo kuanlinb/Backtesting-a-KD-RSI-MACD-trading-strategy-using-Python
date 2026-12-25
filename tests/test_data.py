@@ -1,3 +1,4 @@
+import pickle
 from pathlib import Path
 
 import numpy as np
@@ -143,6 +144,25 @@ def test_scale_follows_the_stock_dividends_of_hon_hai():
     expected = [1.1, 1.12, 1.05, 1.1, 1, 1]
     assert change.tolist() == pytest.approx(expected, abs=1e-5)
     assert table["scale"].iloc[-1] == 0.8
+
+
+def test_an_interrupted_save_keeps_the_old_cache(tmp_path, monkeypatch):
+    path = tmp_path / "cache" / "x.pkl"
+    data.save(path, "old")
+
+    def half(self, content):
+        with open(self, "wb") as file:
+            file.write(content[:5])
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_bytes", half)
+        with pytest.raises(KeyboardInterrupt):
+            data.save(path, "new")
+    assert pickle.loads(path.read_bytes()) == "old"
+    data.save(path, "new")
+    assert pickle.loads(path.read_bytes()) == "new"
+    assert list(path.parent.iterdir()) == [path]
 
 
 def test_capital_reductions_are_in_the_table():

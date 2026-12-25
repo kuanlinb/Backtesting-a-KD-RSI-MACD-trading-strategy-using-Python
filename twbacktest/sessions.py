@@ -5,7 +5,7 @@ import pickle
 import pandas as pd
 
 from .actions import day, get, number
-from .data import DATA, OHLC
+from .data import DATA, OHLC, save
 
 CACHE = DATA / "cache" / "twse.pkl"
 # First and last day without trading before a capital reduction. TWSE gives no rows for these days.
@@ -60,8 +60,7 @@ def daily(code, months):
                 f"so it stops here. Run it again later, the months so far are kept"
             ) from error
         cache[code, month] = rows
-        CACHE.parent.mkdir(exist_ok=True)
-        CACHE.write_bytes(pickle.dumps(cache))
+        save(CACHE, cache)
     # A stock that did not trade on a day has "--" as its prices.
     rows = [r for month in months for r in cache[code, month] if r[3] != "--"]
     return pd.DataFrame([[number(x) for x in r[3:7]] for r in rows], columns=OHLC, dtype=float,
