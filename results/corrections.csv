@@ -1,0 +1,7 @@
+case,strategy,buy_and_hold,stocks,stocks_beating_hold,round_trips
+Corrected,0.1457,1.0688,15,3,19
+With the wrong 2023 codes,0.4978,1.5675,14,3,19
+Filled at the close of the signal day,0.1412,1.0688,15,3,19
+Without dividends,0.0378,0.4260,15,7,19
+Without the 0.3% sell tax,0.1503,1.0750,15,3,19
+With standard high/low KD,0.2389,1.0688,15,3,9

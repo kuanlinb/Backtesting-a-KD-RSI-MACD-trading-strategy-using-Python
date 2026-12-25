@@ -1,0 +1,9 @@
+{
+  "prices_downloaded": "2026-12-25",
+  "clean_prices_sha256": "3c3ece15f4371532ff47aac93fbbb2fc719ded9074803a8d492a2c21587d7df8",
+  "python": "3.12.10",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "matplotlib": "3.11.2",
+  "yfinance": "1.9.0"
+}

@@ -1,0 +1,13 @@
+period,portfolio,engine,second_calculation,agree
+2013-2022,"Strategy, close-only KD (2023)",0.14570,0.14567,True
+2013-2022,"Strategy, high/low KD",0.23890,0.23891,True
+2013-2022,"Buy and hold, 15 stocks",1.06880,1.06877,True
+2013-2022,"Buy and hold, 0050",1.72780,1.72776,True
+2013-2017,"Strategy, close-only KD (2023)",0.12060,0.12056,True
+2013-2017,"Strategy, high/low KD",0.05940,0.05943,True
+2013-2017,"Buy and hold, 15 stocks",0.43970,0.43974,True
+2013-2017,"Buy and hold, 0050",0.70950,0.70951,True
+2018-2022,"Strategy, close-only KD (2023)",0.02220,0.02219,True
+2018-2022,"Strategy, high/low KD",0.04910,0.04915,True
+2018-2022,"Buy and hold, 15 stocks",0.37140,0.37136,True
+2018-2022,"Buy and hold, 0050",0.58630,0.58632,True
