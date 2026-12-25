@@ -1,19 +1,19 @@
 period,portfolio,total_return,cagr,sharpe,max_drawdown,exposure,round_trips,forced_closes
-2013-2022,"Strategy, close-only KD (2023)",0.1457,0.0137,0.2965,-0.0956,0.2811,19,5
-2013-2022,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.2541,0.0229,0.5762,-0.0727,0.2811,,
-2013-2022,"Strategy, high/low KD",0.2389,0.0217,0.3844,-0.1631,0.2290,9,6
-2013-2022,"Buy and hold at the exposure of: Strategy, high/low KD",0.2042,0.0188,0.5762,-0.0594,0.2290,,
-2013-2022,"Buy and hold, 15 stocks",1.0688,0.0755,0.5762,-0.2450,1.0000,15,15
-2013-2022,"Buy and hold, 0050",1.7278,0.1057,0.7142,-0.3396,1.0000,1,1
-2013-2017,"Strategy, close-only KD (2023)",0.1206,0.0231,0.5060,-0.0956,0.2642,14,8
-2013-2017,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.1112,0.0214,0.6090,-0.0634,0.2642,,
-2013-2017,"Strategy, high/low KD",0.0594,0.0116,0.3616,-0.0798,0.1223,4,3
-2013-2017,"Buy and hold at the exposure of: Strategy, high/low KD",0.0509,0.0100,0.6090,-0.0296,0.1223,,
-2013-2017,"Buy and hold, 15 stocks",0.4397,0.0758,0.6090,-0.2308,1.0000,15,15
-2013-2017,"Buy and hold, 0050",0.7095,0.1135,0.8939,-0.2096,1.0000,1,1
-2018-2022,"Strategy, close-only KD (2023)",0.0222,0.0044,0.1501,-0.0567,0.1261,7,5
-2018-2022,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.0478,0.0094,0.4876,-0.0367,0.1261,,
-2018-2022,"Strategy, high/low KD",0.0491,0.0097,0.2795,-0.0741,0.1296,5,4
-2018-2022,"Buy and hold at the exposure of: Strategy, high/low KD",0.0492,0.0097,0.4876,-0.0377,0.1296,,
-2018-2022,"Buy and hold, 15 stocks",0.3714,0.0653,0.4876,-0.2681,1.0000,15,15
-2018-2022,"Buy and hold, 0050",0.5863,0.0969,0.5981,-0.3396,1.0000,1,1
+2013-2022,"Strategy, close-only KD (2023)",0.1529,0.0143,0.3066,-0.0951,0.2912,19,5
+2013-2022,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.2640,0.0237,0.5748,-0.0752,0.2912,,
+2013-2022,"Strategy, high/low KD",0.2420,0.0219,0.4051,-0.1629,0.2167,9,5
+2013-2022,"Buy and hold at the exposure of: Strategy, high/low KD",0.1925,0.0178,0.5748,-0.0563,0.2167,,
+2013-2022,"Buy and hold, 15 stocks",1.0688,0.0755,0.5748,-0.2450,1.0000,15,15
+2013-2022,"Buy and hold, 0050",1.7278,0.1057,0.7126,-0.3396,1.0000,1,1
+2013-2017,"Strategy, close-only KD (2023)",0.1275,0.0243,0.5218,-0.0951,0.2845,14,8
+2013-2017,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.1200,0.0230,0.6073,-0.0682,0.2845,,
+2013-2017,"Strategy, high/low KD",0.0594,0.0116,0.3605,-0.0798,0.1224,4,3
+2013-2017,"Buy and hold at the exposure of: Strategy, high/low KD",0.0509,0.0100,0.6073,-0.0296,0.1224,,
+2013-2017,"Buy and hold, 15 stocks",0.4397,0.0758,0.6073,-0.2307,1.0000,15,15
+2013-2017,"Buy and hold, 0050",0.7095,0.1135,0.8920,-0.2096,1.0000,1,1
+2018-2022,"Strategy, close-only KD (2023)",0.0182,0.0036,0.1266,-0.0560,0.1257,7,5
+2018-2022,"Buy and hold at the exposure of: Strategy, close-only KD (2023)",0.0477,0.0094,0.4866,-0.0366,0.1257,,
+2018-2022,"Strategy, high/low KD",0.0522,0.0102,0.3583,-0.0467,0.0990,5,3
+2018-2022,"Buy and hold at the exposure of: Strategy, high/low KD",0.0375,0.0074,0.4866,-0.0289,0.0990,,
+2018-2022,"Buy and hold, 15 stocks",0.3714,0.0653,0.4866,-0.2681,1.0000,15,15
+2018-2022,"Buy and hold, 0050",0.5863,0.0969,0.5971,-0.3396,1.0000,1,1
