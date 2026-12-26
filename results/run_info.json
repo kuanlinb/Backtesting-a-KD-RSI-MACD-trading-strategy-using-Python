@@ -1,6 +1,6 @@
 {
-  "prices_downloaded": "2026-12-25",
-  "clean_prices_sha256": "30aafe5945d4f7f65a8535f4f9a43daed3c41a34fd34e8913fdf9c28154cd75a",
+  "prices_downloaded": "2026-12-26",
+  "clean_prices_sha256": "25f83315aa42d7604c853e12c886257c704f0a6199235834fc6d8fc196f1bba3",
   "python": "3.12.10",
   "numpy": "2.5.5",
   "pandas": "3.1.2",
