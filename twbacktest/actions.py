@@ -8,6 +8,7 @@ median over all these days, and verify.py --twse checks it. New rows need it fil
 """
 
 import json
+import ssl
 import time
 import urllib.request
 
@@ -16,12 +17,15 @@ import pandas as pd
 from .data import DATA, all_codes, load_actions
 
 BASE = "https://www.twse.com.tw/rwd/zh/"
+# Python 3.13 and newer are stricter about certificates, and the root of TWSE's has no key identifier.
+TLS = ssl.create_default_context()
+TLS.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
 
 def get(path):
     time.sleep(3)  # the exchange blocks clients that ask too fast
     request = urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=60, context=TLS) as response:
         answer = json.load(response)
     if answer.get("stat") != "OK":
         raise RuntimeError(f"TWSE answered {answer.get('stat')} for {path}")

@@ -67,11 +67,16 @@ def daily(code, months):
                         index=pd.DatetimeIndex([day(r[0]) for r in rows], name="Date"))
 
 
-def missing_days(raw):
-    """For every stock, the days it traded on the exchange but not in Yahoo's data."""
+def months_with_gaps(raw):
+    """For every stock, the exchange's prices for the months in which Yahoo lacks a trading day."""
     calendar, found = load_calendar(), {}
     for code, df in raw.items():
         days = calendar.difference(df.index[df["Volume"] > 0])
-        px = daily(code, sorted(set(days.strftime("%Y-%m"))))
-        found[code] = px[px.index.isin(days)]
+        found[code] = daily(code, sorted(set(days.strftime("%Y-%m"))))
     return found
+
+
+def missing_days(raw):
+    """For every stock, the days it traded on the exchange but not in Yahoo's data."""
+    return {code: px[~px.index.isin(raw[code].index[raw[code]["Volume"] > 0])]
+            for code, px in months_with_gaps(raw).items()}

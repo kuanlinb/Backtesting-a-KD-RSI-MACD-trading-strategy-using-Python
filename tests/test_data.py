@@ -61,6 +61,10 @@ def test_0050_before_2014_is_rescaled():
     end = actions(("0050", "2014-02-01", "end", 58.55, 58.55), scale=4.0)
     px = clean(raw, "0050", end)
     assert total_return(px) == pytest.approx(58.55 / 58.70)
+    # Yahoo may lack the first day of 2014, which then comes from the exchange.
+    added = yahoo(["2014-01-02"], [58.55])
+    later = yahoo(["2013-12-31", "2014-01-03"], [58.70, 14.6375])
+    assert data.clean(later, "0050", end, added)["Close"].tolist() == pytest.approx([14.675, 14.6375, 14.6375])
     # Nothing happens if Yahoo repairs the series.
     raw.iloc[0, :4] /= 4
     assert total_return(clean(raw, "0050", end)) == pytest.approx(58.55 / 58.70)
@@ -117,15 +121,23 @@ def three_ex_days():
     return yahoo(index, [100.0] * 10), table
 
 
-def test_small_rescaling_of_a_whole_series_is_rejected():
+@pytest.mark.parametrize("number", [1.00298, 1.02])
+def test_rescaling_of_a_whole_series_is_undone(number):
     raw, table = three_ex_days()
-    raw[data.OHLC] /= 1.00298
-    with pytest.raises(ValueError, match="1: .* 0.997029 times the exchange's"):
-        clean(raw, "1", table)
-    # The exchange's own price on an added day must not hide it.
-    days = raw.index[[2, 5]]
-    with pytest.raises(ValueError, match="0.997029"):
-        data.clean(raw.drop(days), "1", table, raw.loc[days] * 1.00298)
+    day = raw.index[[5]]  # as if Yahoo lacked it: the exchange's own price is not rescaled
+    rescaled = raw.drop(day)
+    rescaled[data.OHLC] /= number
+    pd.testing.assert_frame_equal(data.clean(rescaled, "1", table, raw), clean(raw, "1", table), check_freq=False)
+
+
+@pytest.mark.parametrize("first", [2, 3])
+def test_rescaling_of_a_part_of_a_series_is_rejected(first):
+    # Two or all three of the closes agree on 0.996. Undoing that would change the days before them.
+    raw, table = three_ex_days()
+    exchange = raw.iloc[:2].copy()
+    raw.iloc[first:, :4] *= 0.996
+    with pytest.raises(ValueError, match="1: .* 0.996000 times the exchange's"):
+        data.clean(raw, "1", table, exchange)
 
 
 def test_one_slightly_wrong_close_is_accepted():
