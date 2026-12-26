@@ -6,7 +6,7 @@
 
 ![Growth of the strategy and of buy and hold, 2013 to 2022](results/equity.png)
 
-I wrote the first version for a course in January 2023. It had several mistakes, listed [below](#what-was-wrong-in-the-2023-version). This is a rebuild of the same idea with the mistakes fixed. The old notebook is kept in [notebooks/original_2023.ipynb](notebooks/original_2023.ipynb).
+I wrote the first version for a course in January 2023. Six wrong stock codes alone turn the strategy's 15% into 73%. The main mistakes are listed [below](#what-was-wrong-in-the-2023-version). This is a rebuild of the same idea with the mistakes fixed. The old notebook is kept in [notebooks/original_2023.ipynb](notebooks/original_2023.ipynb).
 
 ## Results
 
@@ -38,13 +38,15 @@ What I take from this:
 - This comparison does not show how much of the gap to buy and hold comes from holding cash. Timing, the choice of stocks and their weights differ too.
 - With either KD the strategy beats buy and hold on 3 of the 15 stocks: HTC, China Steel and Innolux.
 - 19 or 9 trades are too few to say anything about skill. 5 of the 19 close-only trades and 5 of the 9 high/low trades were closed only because the data ended. Changing only the KD formula moves the result from 15.3% to 24.2%, which shows how much it depends on small choices. All trades are in [results/trades.csv](results/trades.csv).
+- Other parameters do not save it. I ran 162 combinations of the RSI and KD days, the KD limits, the MACD spans and the KD formula. Over 2013-2022 they make between -2.8% and 77.4%, and none beats buy and hold in any of the three periods. The best one of 2013-2017 made 28.5% there and 4.9% in 2018-2022, where 111 others did better ([results/sensitivity.csv](results/sensitivity.csv)).
 
 ## Method
 
-The rule uses the parameters of the 2023 notebook. I did not tune anything.
+The rule uses the parameters of the 2023 notebook. I did not tune anything: the 162 combinations above are only a check.
 
 - **Buy** when RSI(6) > 50, D < 20 and the MACD histogram (12, 26, 9) > 0, all on the same day.
 - **Sell** when RSI(6) < 50, D > 80 and the MACD histogram < 0, all on the same day.
+- RSI uses simple averages, as in 2023, not Wilder's smoothing. The indicators use prices adjusted for share changes but not for cash dividends, so a large dividend looks like a fall. The returns include dividends.
 - KD uses 9 days. The 2023 notebook used the highest and lowest *close*. The standard KD uses the high and the low. I report both.
 
 How trades are simulated:
@@ -63,7 +65,7 @@ Prices come from Yahoo Finance through yfinance, and Yahoo has errors for Taiwan
 - **0050 split.** Yahoo applies the 4-for-1 split of June 2025 only from 2014 on, so 0050 seems to fall 75% on 2014-01-02. Earlier prices are divided by 4.
 - **Dividends, rights issues and capital reductions.** Some Yahoo dividends are missing or have the wrong size, for example Acer in July 2017 and 0050 in October 2014. I use the reference prices of the Taiwan Stock Exchange (TWSE) for every ex-day, saved in [data/corporate_actions.csv](data/corporate_actions.csv). Four stocks had a capital reduction: Macronix (2017), Hon Hai (2018), AUO and Innolux (2022).
 - **Missing trading days.** Yahoo lacks 14 trading days between 2013 and 2022, 13 for 0050. 11 of them are Saturday sessions. `run.py` takes the prices of these days from TWSE and adds them before it calculates any indicator, so that "the next open" is the real next open. Without them, three trades would end on a different day. The trading days are listed in [data/trading_days.csv](data/trading_days.csv). I took them from TWSE's prices of 0050, and the 20 other stocks have the same days except during their four capital reductions. If TWSE does not answer, or its answer for a month does not have exactly these days, the run stops with a message and does not keep that month.
-- **Share changes.** Yahoo's prices are adjusted for stock dividends and capital reductions. The table of ex-days also holds the fixed number that turns Yahoo's price back into the traded price in each interval. I measured these numbers against ten years of TWSE closes. They do not depend on the Yahoo prices of the run. The run compares the closes before the ex-days, and the last close, with the table. It stops if the median of Yahoo's closes is off by more than 0.01%, which happens when Yahoo rescales a whole series, or if a single one is off by more than 0.5%. A smaller change in only a part of a series can go unnoticed.
+- **Share changes.** Yahoo's prices are adjusted for stock dividends and capital reductions. The table of ex-days also holds the fixed number that turns Yahoo's price back into the traded price in each interval. I measured these numbers against ten years of TWSE closes. They do not depend on the Yahoo prices of the run. The run compares the closes before the ex-days, and the last close, with the table. When Yahoo rescales a whole series, for example after a new stock dividend, all these closes are off by the same number, and the run scales the series back. It does so only if both halves of these closes and the first month with TWSE prices agree on the number. It stops if the median is off by more than 0.01% and they disagree, or if a single one is still off by more than 0.5%. A smaller change in only a part of a series can go unnoticed.
 - **Halted days.** Yahoo repeats the last price with zero volume. These rows are removed, so nothing is traded on them, and the account keeps its last value.
 - **Anything else.** The run stops if a daily move is larger than the exchange's price limit.
 
@@ -79,21 +81,21 @@ Python 3.11 or newer:
 
 ```
 pip install -e ".[test]"
-python run.py        # first run: downloads prices, about 20 minutes. Then writes results/
+python run.py
 python verify.py
-pytest               # needs no network
+pytest
 ```
 
-The first run takes long because it asks TWSE for one month of one stock at a time, about 300 times, with a pause of 3 seconds. If it stops, run it again and it goes on from there. `python run.py --refresh` downloads the Yahoo prices again. Raw prices are not in this repository. The download date, package versions and a checksum of the cleaned prices are in [results/run_info.json](results/run_info.json). Yahoo changes past prices now and then, so a later run can differ slightly.
+The first `python run.py` takes about 20 minutes, because it asks TWSE for one month of one stock at a time, about 300 times, with a pause of 3 seconds. If it stops, run it again and it goes on from there. `python run.py --refresh` downloads the Yahoo prices again. Both scripts overwrite `results/`, so `git diff results` shows any difference from the published numbers. Raw prices are not in this repository. The download date, package versions and a checksum of the cleaned prices are in [results/run_info.json](results/run_info.json). Yahoo changes past prices now and then, so a later run can differ slightly.
 
 ## What was wrong in the 2023 version
 
 | Mistake in 2023 | Effect |
 |---|---|
-| The "return rate" column shows only the last trade of each stock, not all trades. | Wrong for 5 of the 12 different stocks that traded. Cathay Financial was -26.4% and should be -33.4%. China Steel was 0.3% and should be 27.8%. ([data/published_2023.csv](data/published_2023.csv)) |
+| The "return rate" column shows only the last trade of each stock, not all trades. | Wrong for 5 of the 12 different stocks that traded. Compounded over all its trades, Cathay Financial is -33.4%, not -26.4%, and China Steel is 27.8%, not 0.3%. ([data/published_2023.csv](data/published_2023.csv)) |
 | Six of the 15 codes are other companies. For example 2409 is AUO, not HTC, and 2337 (Macronix) is listed twice under two names. | With the 2023 list, Macronix counted twice, the strategy makes 73.4% and buy and hold 155.3%. With the right codes: 15.3% and 106.9%. |
 | Buy and hold ignores dividends. | On Yahoo's split-adjusted prices alone, buy and hold makes 42.6% instead of 106.9%. This leaves out dividends, but also rights issues and the cash paid back in two capital reductions. |
-| The strategy's percentage ignores idle cash, so it cannot be compared with buy and hold. | The strategy has only 29% of its money in stocks on average. |
+| The strategy's percentage ignores idle cash, so it cannot be compared with buy and hold. | Most of the strategy's money sits in cash: only 29% is in stocks on average. |
 | A "100%" win rate for 9 different stocks. | 7 of the 9 had one trade. Counting each code once, there were 19 round trips, and 6 of them were closed only because the data ended. With Macronix (2337) counted twice, as in the table of 2023, it is 20 and 7. I no longer report a win rate per stock. |
 | KD uses closing prices instead of high and low. | 15.3% with the 2023 formula, 24.2% with the standard one. |
 | Trades are filled at the same close that gives the signal. | Small: 14.9% instead of 15.3%. |

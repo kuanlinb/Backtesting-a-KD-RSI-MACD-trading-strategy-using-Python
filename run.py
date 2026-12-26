@@ -1,6 +1,7 @@
 """Download prices, run every backtest and write results/."""
 
 import argparse
+import itertools
 import json
 import pickle
 import platform
@@ -31,8 +32,8 @@ def load_prices(refresh=False):
         raw = data.download(data.all_codes())
         data.save(CACHE, (date.today().isoformat(), raw))
     downloaded, raw = pickle.loads(CACHE.read_bytes())
-    actions, missing = data.load_actions(), sessions.missing_days(raw)
-    return downloaded, {c: data.clean(df, c, actions, missing[c]) for c, df in raw.items()}
+    actions, exchange = data.load_actions(), sessions.months_with_gaps(raw)
+    return downloaded, {c: data.clean(df, c, actions, exchange[c]) for c, df in raw.items()}
 
 
 def strategy(frames, codes, kd_type, period="2013-2022", fill="open", tax=engine.TAX):
@@ -104,7 +105,7 @@ def stock_tables(frames, universe):
         table[f"days_held_{kd_type}"] = [(a.held > 0).mean() for a in accounts]
         table[f"round_trips_{kd_type}"] = [len(a.trades) for a in accounts]
         trades += [a.trades.assign(kd=kd_type, code=c) for c, a in zip(codes, accounts, strict=True)]
-    trades = pd.concat([t for t in trades if len(t)], ignore_index=True)
+    trades = pd.concat([t for t in trades if len(t)] or trades[:1], ignore_index=True)
     return table, trades[["kd", "code", "entry", "exit", "return", "forced"]]
 
 
@@ -152,6 +153,23 @@ def corrections_table(frames, universe):
     return pd.DataFrame(rows)
 
 
+def sensitivity_table(frames, codes):
+    """Total return in every period with other parameters. Nothing is chosen from it."""
+    rows = []
+    for kd_type, rsi_days, kd_days, low, macd in itertools.product(
+            KD_NAMES, (6, 9, 14), (5, 9, 14), (20, 25, 30), ((12, 26, 9), (6, 13, 5), (24, 52, 18))):
+        returns = pd.DataFrame(0.0, codes, list(PERIODS))
+        for code in codes:
+            px = frames[code]
+            buy, sell = signals(px, kd_type, low, rsi_days=rsi_days, kd_days=kd_days, macd=macd)
+            prices = px["Open"] * px["Factor"], px["Close"] * px["Factor"], next_open(buy), next_open(sell)
+            for period, (first, last) in PERIODS.items():
+                returns.loc[code, period] = total(engine.simulate(*(s.loc[first:last] for s in prices)))
+        rows.append({"kd": kd_type, "rsi_days": rsi_days, "kd_days": kd_days, "low": low, "high": 100 - low,
+                     **dict(zip(("macd_fast", "macd_slow", "macd_signal"), macd, strict=True)), **returns.mean()})
+    return pd.DataFrame(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh", action="store_true", help="download the prices again")
@@ -168,6 +186,7 @@ def main():
         ("trades", trades, False),
         ("signals", signals_table(frames, list(universe["code"])), False),
         ("corrections", corrections_table(frames, universe), False),
+        ("sensitivity", sensitivity_table(frames, list(universe["code"])), False),
         ("equity_monthly", month_end, True),
     ):
         table.to_csv(RESULTS / f"{name}.csv", index=index, float_format="%.4f", lineterminator="\n")

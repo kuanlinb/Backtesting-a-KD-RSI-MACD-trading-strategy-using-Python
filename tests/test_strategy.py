@@ -9,8 +9,8 @@ from twbacktest import strategy
 def test_rsi_of_exactly_50_gives_no_signal(monkeypatch, side, d, hist):
     # Let KD and MACD agree with one side, so that only RSI decides.
     n = 7
-    monkeypatch.setattr(strategy, "macd_hist", lambda close: pd.Series(hist, close.index))
-    monkeypatch.setattr(strategy, "kd", lambda h, low, close, flat: (None, pd.Series(d, close.index)))
+    monkeypatch.setattr(strategy, "macd_hist", lambda close, *_: pd.Series(hist, close.index))
+    monkeypatch.setattr(strategy, "kd", lambda h, low, close, days, flat: (None, pd.Series(d, close.index)))
     rng = np.random.default_rng(0)
     for _ in range(200):
         # The same total rise and fall, with the float32 noise of Yahoo's prices.

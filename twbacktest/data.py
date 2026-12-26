@@ -44,17 +44,17 @@ def download(codes, start=START, end=END):
 
     raw = yf.download([f"{c}.TW" for c in codes], start=start, end=end, auto_adjust=False,
                       actions=True, group_by="ticker", progress=False, threads=2)
-    raw = {c: raw[f"{c}.TW"].dropna(subset=["Close"]) for c in codes}
+    raw = {c: raw[f"{c}.TW"].dropna(subset=OHLC) for c in codes}
     empty = [c for c, df in raw.items() if df.empty]
     if empty:
         raise RuntimeError(f"Yahoo returned no prices for {empty}, try again later")
     return raw
 
 
-def clean(raw, code, actions, missing):
+def clean(raw, code, actions, exchange):
     """Return the traded days with `Scale` and `Factor` columns.
 
-    `missing` has the exchange's prices for the days that Yahoo lacks (see sessions.py).
+    `exchange` has the exchange's prices for the months in which Yahoo lacks a day (see sessions.py).
 
     Close is Yahoo's price, adjusted for changes in the number of shares. Close * Scale is
     the price that was really traded and Close * Factor is the total-return price. Both
@@ -63,18 +63,17 @@ def clean(raw, code, actions, missing):
     Yahoo's dividends, splits and "Adj Close" are not used, because some of them are
     missing or have the wrong size.
     """
-    raw = raw.copy()
+    # Yahoo repeats the last price with zero volume on halts and market holidays.
+    raw = raw[raw["Volume"] > 0].copy()
     if code == "0050" and raw.index[0] < SPLIT_0050 <= raw.index[-1]:
-        jump = raw.loc[SPLIT_0050, "Close"] / raw.loc[raw.index < SPLIT_0050, "Close"].iloc[-1]
+        jump = raw.loc[raw.index >= SPLIT_0050, "Close"].iloc[0] / raw.loc[raw.index < SPLIT_0050, "Close"].iloc[-1]
         if jump < 0.5:  # do nothing if Yahoo has fixed the series
             raw.loc[raw.index < SPLIT_0050, OHLC] /= 4
 
-    # Yahoo repeats the last price with zero volume on halts and market holidays.
-    px = raw.loc[raw["Volume"] > 0, OHLC].copy()
-
     # The scale is constant between two actions. `ratio` is the fall in value of a share on the ex day.
     table = actions[actions["code"] == code]
-    px = pd.concat([px, missing[OHLC]]).sort_index()
+    missing = exchange.loc[exchange.index.difference(raw.index), OHLC]
+    px = pd.concat([raw[OHLC], missing]).sort_index()
     if table.empty or table["day"].iloc[-1] <= px.index[-1]:
         raise ValueError(f"{code}: corporate_actions.csv has no last close for this period")
     px["Scale"] = table["scale"].to_numpy()[table["day"].searchsorted(px.index, side="right")]
@@ -89,11 +88,31 @@ def clean(raw, code, actions, missing):
         if 0 < i < len(px):
             ratio.iloc[i] *= a.reference / a.close_before
     if not added.all():
-        check_scale(code, pd.DataFrame(gaps, columns=["day", "gap", "yahoo"]))
+        both = raw.index.intersection(exchange.index)
+        start = (px["Close"] * px["Scale"] / exchange["Close"]).loc[both]
+        start = start[both.to_period("M") == both.to_period("M").min()]
+        gaps = pd.DataFrame(gaps, columns=["day", "gap", "yahoo"]).astype({"yahoo": bool})
+        moved = rescaled(gaps.loc[gaps["yahoo"], "gap"], start)
+        px.loc[~added, OHLC] /= moved
+        gaps.loc[gaps["yahoo"], "gap"] /= moved
+        check_scale(code, gaps)
     later = ratio[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
     px["Factor"] = px["Scale"] * later
     check_moves(px, code)
     return px
+
+
+def rescaled(gaps, start):
+    """The number by which Yahoo has multiplied a whole series since the scales were measured, or 1.
+
+    Yahoo does this after a new stock dividend. The first month with exchange prices (`start`) and
+    both halves of the closes in the table have to agree on it, so that a change in a part of the
+    series does not move the rest.
+    """
+    half = len(gaps) // 2
+    parts = pd.Series([start.median(), gaps.iloc[:half].median(), gaps.iloc[half:].median()])
+    agree = parts.max(skipna=False) - parts.min(skipna=False) <= 0.0001
+    return gaps.median() if agree and abs(gaps.median() - 1) > 0.0001 else 1.0
 
 
 def check_scale(code, gaps):
@@ -101,16 +120,15 @@ def check_scale(code, gaps):
 
     `gap` is the close times the scale, divided by the exchange's close. A few single closes
     in Yahoo are slightly wrong, but the median of Yahoo's (`yahoo` is False for the days added
-    from the exchange) shows whether the whole series moved.
+    from the exchange) shows whether many are.
     """
-    yahoo = gaps.loc[gaps["yahoo"].astype(bool), "gap"]
+    yahoo = gaps.loc[gaps["yahoo"], "gap"]
     if yahoo.empty:
         raise ValueError(f"{code}: Yahoo has none of the closes that its scale is checked against")
     if not abs(yahoo.median() - 1) <= 0.0001:
         raise ValueError(
             f"{code}: Yahoo's closes times the scale are {yahoo.median():.6f} times the exchange's closes "
-            f"(median of {len(yahoo)}). If Yahoo has rescaled the whole series since the scales were "
-            f"measured, divide this stock's scales in corporate_actions.csv by that number"
+            f"(median of {len(yahoo)}), and not by the same number in the whole period"
         )
     for row in gaps.itertuples():
         if not abs(row.gap - 1) <= 0.005:
